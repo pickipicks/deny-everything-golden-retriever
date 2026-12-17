@@ -187,6 +187,10 @@ GLYPHS = {
     " ": ("00000", "00000", "00000", "00000", "00000", "00000", "00000"),
 }
 
+# Advance width (in glyph columns) per character; the apostrophe is narrow
+# so it sits tight against its neighbours instead of floating apart.
+ADVANCE = {"'": 3}
+
 
 def draw_text(text, x, y, scale, c):
     cx = x
@@ -197,11 +201,11 @@ def draw_text(text, x, y, scale, c):
                 if g[row][col] == "1":
                     fill_rect(cx + col * scale, y + row * scale,
                               cx + (col + 1) * scale, y + (row + 1) * scale, c)
-        cx += 6 * scale
+        cx += ADVANCE.get(ch, 6) * scale
 
 
 def text_width(text, scale):
-    return len(text) * 6 * scale - scale
+    return sum(ADVANCE.get(ch, 6) for ch in text) * scale - scale
 
 
 # ------------------------------------------------------------------- scene
@@ -248,6 +252,15 @@ def draw_sofa():
     polyline([(560, 690), (596, 644), (622, 678)], OUTLINE, 5)
 
 
+def wisp(x, y, angle_deg, length=28):
+    """A few elongated fluff strands fanning out from one point: the
+    wispy, feathery half of the stuffing, against the round puffs."""
+    for da in (-24, 0, 24):
+        a = math.radians(angle_deg + da)
+        thick_line(x, y, x + math.cos(a) * length,
+                   y + math.sin(a) * length, FLUFF, 6)
+
+
 def draw_burst_fluff():
     # The explosion: big puffs bursting out of the middle cushion,
     # behind and around the dog, plus drifting puffs in the air.
@@ -264,6 +277,12 @@ def draw_burst_fluff():
     for cx, cy, r in [(150, 952, 34), (884, 962, 36), (700, 956, 28),
                       (330, 966, 26), (60, 900, 22), (970, 906, 22)]:
         puff(cx, cy, r)
+    # wispy strands: the feathery half of the stuffing
+    wisp(300, 706, -90)
+    wisp(724, 706, -90)
+    wisp(512, 566, -90)
+    wisp(196, 300, -70)
+    wisp(836, 252, -110)
 
 
 def draw_dog():
@@ -285,32 +304,44 @@ def draw_dog():
     puff(640, 668, 18)
 
     # ---- raised right paw: the denial gesture ----
-    # upper leg from shoulder down, forearm up, paw held out at chest height
+    # upper leg from shoulder down, forearm up, paw tucked against the chest
     thick_line(566, 742, 606, 826, OUTLINE, 62)
     thick_line(566, 742, 606, 826, GOLD, 50)
-    thick_line(606, 826, 648, 762, OUTLINE, 54)
-    thick_line(606, 826, 648, 762, GOLD, 42)
-    # paw pad, palm out, held high at chest level
-    outlined_ellipse(664, 730, 36, 42, CREAM)
-    fill_ellipse(664, 722, 11, 13, C("D98A5F"))
-    for dx in (-16, 0, 16):
-        fill_ellipse(664 + dx, 750, 8, 10, C("D98A5F"))
+    thick_line(606, 826, 650, 766, OUTLINE, 54)
+    thick_line(606, 826, 650, 766, GOLD, 42)
+    fill_circle(650, 766, 24, GOLD)
+    # paw pad, palm out, held high at chest level, overlapping the forearm
+    outlined_ellipse(660, 742, 34, 40, CREAM)
+    fill_ellipse(660, 734, 11, 13, C("D98A5F"))
+    for dx in (-15, 0, 15):
+        fill_ellipse(660 + dx, 760, 8, 10, C("D98A5F"))
 
     # ---- planted left paw ----
-    outlined_round_rect(436, 742, 500, 906, 26, GOLD)
-    outlined_ellipse(468, 904, 40, 20, CREAM)
-    thick_line(452, 902, 452, 916, OUTLINE, 4)
-    thick_line(484, 902, 484, 916, OUTLINE, 4)
+    outlined_round_rect(432, 742, 504, 890, 26, GOLD)
+    outlined_ellipse(468, 888, 40, 20, CREAM)
+    thick_line(452, 886, 452, 900, OUTLINE, 4)
+    thick_line(484, 886, 484, 900, OUTLINE, 4)
+    # hind-leg seams on the haunches, so the sitting legs read as legs
+    polyline(quad_bezier((330, 760), (360, 830), (400, 872), 16), OUTLINE, 5)
+    polyline(quad_bezier((694, 760), (664, 830), (624, 872), 16), OUTLINE, 5)
 
-    # torn cushion remnants peeking out from under the dog, left and right
-    fill_poly([(296, 856), (306, 806), (336, 828), (362, 800), (384, 830),
-               (386, 862), (330, 872)], TEAL_LIGHT)
-    polyline([(296, 856), (306, 806), (336, 828), (362, 800), (384, 830)],
-             OUTLINE, 5)
-    fill_poly([(728, 856), (718, 806), (688, 828), (662, 800), (640, 830),
-               (638, 862), (694, 872)], TEAL_LIGHT)
-    polyline([(728, 856), (718, 806), (688, 828), (662, 800), (640, 830)],
-             OUTLINE, 5)
+    # torn halves of the burst middle cushion, flanking the dog: the
+    # cushion tore apart and the dog sits in the middle of it. Jagged
+    # inner edges face the dog, fluff bursting from the tear.
+    left_half = [(232, 864), (248, 806), (282, 826), (310, 798),
+                 (344, 824), (372, 800), (396, 830), (398, 868)]
+    fill_poly(left_half, TEAL_LIGHT)
+    polyline(left_half[:7], OUTLINE, 5)
+    thick_line(268, 846, 330, 846, SEAM, 4)
+    right_half = [(792, 864), (776, 806), (742, 826), (714, 798),
+                  (680, 824), (652, 800), (628, 830), (626, 868)]
+    fill_poly(right_half, TEAL_LIGHT)
+    polyline(right_half[:7], OUTLINE, 5)
+    thick_line(694, 846, 756, 846, SEAM, 4)
+    puff(312, 800, 18)
+    puff(712, 800, 18)
+    wisp(330, 806, -90, 24)
+    wisp(694, 806, -90, 24)
 
     # ---- ears (behind the head) ----
     outlined_ellipse(372, 452, 56, 108, EAR)
@@ -331,11 +362,11 @@ def draw_dog():
     # smug little smile, curling up on one side
     smile = quad_bezier((468, 502), (512, 522), (556, 498), 20)
     polyline(smile, NOSE, 7)
-    # ---- eyes, slid sideways: the "who, me?" look ----
+    # ---- eyes, slid sideways and up toward the bubble: the "who, me?" look ----
     for ex in (448, 576):
         outlined_ellipse(ex, 382, 28, 32, FLUFF, 5)
-        fill_circle(ex + 17, 384, 12, EYE)          # pupils to the side
-        fill_circle(ex + 21, 379, 4, FLUFF)         # highlight
+        fill_circle(ex + 18, 379, 12, EYE)          # pupils to the side
+        fill_circle(ex + 22, 374, 4, FLUFF)         # highlight
     # eyebrows: one raised, smug; the other relaxed and flat
     thick_line(418, 318, 476, 312, OUTLINE, 9)
     thick_line(550, 330, 608, 328, OUTLINE, 9)
